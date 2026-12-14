@@ -2,7 +2,7 @@
 
 Aplicação web de quiz avaliativo para testar conhecimentos de programação, com cadastro e login de usuários, perguntas de múltipla escolha com feedback imediato e registro de resultados.
 
-**Deploy:** [quiz-programming-three.vercel.app](https://quiz-programming-three.vercel.app)
+**Deploy:** [https://quiz-programming-three.vercel.app](https://quiz-programming-three.vercel.app)
 
 ## Funcionalidades
 
