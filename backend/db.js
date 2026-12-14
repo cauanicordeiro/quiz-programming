@@ -4,7 +4,8 @@ const path = require('path');
 require('dotenv').config();
 
 // Caminho para o arquivo do banco SQLite
-const dbPath = path.join(__dirname, 'quiz.db');
+// Na Vercel (serverless) só /tmp é gravável; localmente o banco fica na pasta do backend
+const dbPath = process.env.VERCEL ? '/tmp/quiz.db' : path.join(__dirname, 'quiz.db');
 
 // Criar conexão com SQLite
 const db = new sqlite3.Database(dbPath, (err) => {
@@ -16,8 +17,14 @@ const db = new sqlite3.Database(dbPath, (err) => {
   }
 });
 
+// Inicialização do banco como promessa: as queries aguardam o seed terminar
+// (importante no serverless, onde a primeira requisição pode chegar no cold start)
+let resolveReady;
+const ready = new Promise((resolve) => { resolveReady = resolve; });
+
 // Função para inicializar o banco de dados
 function initializeDatabase() {
+  db.serialize(() => {
   // Criar tabela de usuários
   db.run(`
     CREATE TABLE IF NOT EXISTS users (
@@ -60,20 +67,23 @@ function initializeDatabase() {
   db.get("SELECT COUNT(*) as count FROM questions", (err, row) => {
     if (err) {
       console.error('Erro ao verificar perguntas:', err.message);
+      resolveReady();
       return;
     }
-    
+
     if (row.count === 0) {
       console.log('Inserindo perguntas de exemplo...');
-      insertSampleQuestions();
+      insertSampleQuestions(() => resolveReady());
     } else {
       console.log(`Banco inicializado com ${row.count} perguntas.`);
+      resolveReady();
     }
+  });
   });
 }
 
 // Função para inserir perguntas de exemplo
-function insertSampleQuestions() {
+function insertSampleQuestions(done) {
   const questions = [
     {
       question_text: 'Qual é a linguagem de programação mais popular para desenvolvimento web frontend?',
@@ -176,8 +186,10 @@ function insertSampleQuestions() {
     stmt.run(q.question_text, q.option_a, q.option_b, q.option_c, q.option_d, q.correct_option, q.explanation);
   });
 
-  stmt.finalize();
-  console.log('Perguntas de exemplo inseridas com sucesso!');
+  stmt.finalize(() => {
+    console.log('Perguntas de exemplo inseridas com sucesso!');
+    if (done) done();
+  });
 }
 
 // Wrapper para compatibilidade com MySQL
@@ -186,6 +198,11 @@ const query = (sql, params = [], callback) => {
     callback = params;
     params = [];
   }
+
+  ready.then(() => runQuery(sql, params, callback));
+};
+
+const runQuery = (sql, params, callback) => {
 
   if (sql.trim().toUpperCase().startsWith('SELECT')) {
     db.all(sql, params, callback);
