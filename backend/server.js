@@ -13,6 +13,11 @@ app.use(cors({
 
 app.use(express.json());
 
+// Rota de saúde: o Railway usa GET / como healthcheck do deploy
+app.get('/', (req, res) => {
+  res.json({ status: 'ok', service: 'quiz-programming-api' });
+});
+
 app.use('/auth', require('./routes/auth'));
 app.use('/quiz', require('./routes/quiz'));
 
